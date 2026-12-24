@@ -333,6 +333,12 @@ async function nextQuestion() {
 
     pendingNextQuestionId = null;
 
+    if (currentChapter.questions.some(question => String(question.id) === nextId)) {
+        currentQuestionId = nextId;
+        showQuestion();
+        return;
+    }
+
     if (currentLevel.chapters[nextId]) {
         unlockChapter(nextId);
     }
