@@ -13,18 +13,38 @@ function progressKey() {
     return `projectZero_${playerName}_${currentLevel.id}`;
 }
 
-function getUnlockedChapter() {
-    return Number(localStorage.getItem(progressKey()) || 1);
+function getUnlockedChapters() {
+    const stored = localStorage.getItem(progressKey());
+
+    if (!stored) {
+        return ["1"];
+    }
+
+    try {
+        const parsed = JSON.parse(stored);
+
+        if (Array.isArray(parsed)) {
+            return parsed.map(String);
+        }
+
+        return [String(parsed)];
+    } catch (_error) {
+        return ["1"];
+    }
 }
 
 function unlockChapter(chapterId) {
+    const unlocked = getUnlockedChapters();
+    const id = String(chapterId);
 
-    const currentUnlocked = getUnlockedChapter();
-
-    if (chapterId > currentUnlocked) {
-        localStorage.setItem(progressKey(), String(chapterId));
+    if (!unlocked.includes(id)) {
+        unlocked.push(id);
+        localStorage.setItem(progressKey(), JSON.stringify(unlocked));
     }
+}
 
+function isChapterUnlocked(chapterId) {
+    return getUnlockedChapters().includes(String(chapterId));
 }
 
 
@@ -60,8 +80,6 @@ async function loadGameData() {
         gameData = await response.json();
         gameData = [gameData];
 
-        console.log("Game Data Loaded:", gameData);
-
     } catch (error) {
 
         console.error("Loading Error:", error);
@@ -82,13 +100,12 @@ function showLevels(levelId) {
         <h2>मैं तुम्हें एक रहस्य दूँगा, तुम्हें जासूस बनकर सुलझाना है।
 😎 तो तैयार हो जाओ ${playerName}! आज तुम एक एडवेंचर के हीरो हो। कहानी में तुम्हारे फैसले ही तुम्हारी किस्मत तय करेंगे।
 </h2>
-    
     `;
 
     gameData.forEach(level => {
 
         html += `
-            <button onclick=showChapters(${level.levelId})>
+            <button onclick="showChapters(${level.levelId})">
                 ${level.title}
             </button>
             <br><br>
@@ -105,31 +122,32 @@ function showLevels(levelId) {
 
 function showChapters(levelId) {
 
-    currentLevel = gameData[0];
+    currentLevel = gameData.find(level => level.levelId === levelId) || gameData[0];
 
     if (!currentLevel) {
         alert("यह Level उपलब्ध नहीं है।");
         return;
     }
 
-    const unlockedChapter = getUnlockedChapter();
-
     let html = `
         <h1>${currentLevel.title}</h1>
-        <p>${currentLevel.description}</p>
         <h2>Chapter Selection</h2>
     `;
 
     Object.entries(currentLevel.chapters).forEach(([chapterId, file]) => {
 
-    html += `
-        <button onclick="startChapter('${chapterId}')">
-            🔓 Chapter ${chapterId}
-        </button>
-        <br><br>
-    `;
+        const unlocked = isChapterUnlocked(chapterId);
 
-});
+        html += `
+            <button
+                onclick="startChapter('${chapterId}')"
+                ${unlocked ? "" : "disabled"}>
+                ${unlocked ? "🔓" : "🔒"} Chapter ${chapterId}
+            </button>
+            <br><br>
+        `;
+
+    });
 
     html += `
         <button onclick="showLevels()">
@@ -145,6 +163,11 @@ function showChapters(levelId) {
 // START CHAPTER
 
 async function startChapter(chapterId) {
+
+    if (!isChapterUnlocked(chapterId)) {
+        alert("यह Chapter अभी लॉक है। पहले वाला Chapter पूरा करें।");
+        return;
+    }
 
     const chapterFile = currentLevel.chapters[chapterId];
 
@@ -190,8 +213,8 @@ async function startChapter(chapterId) {
 function showQuestion() {
 
     const q = currentChapter.questions.find(
-    question => question.id === currentQuestionId
-);
+        question => question.id === currentQuestionId
+    );
 
     if (!q) {
 
@@ -218,8 +241,8 @@ function showQuestion() {
         <h3>${q.question}</h3>
 
         <p class="warning-message">
-    ${q.warning || ""}
-</p>
+            ${q.warning || ""}
+        </p>
 
         <div id="options">
 
@@ -250,7 +273,7 @@ function showQuestion() {
 
         </button>
 
-        <button onclick="showChapters(currentLevel.id)">
+        <button onclick="showChapters(currentLevel.levelId)">
             ← Chapters पर वापस जाएँ
         </button>
 
@@ -273,13 +296,10 @@ function selectAnswer(optionIndex) {
 
     if (!selected) return;
 
-    // अगला Question ID
     pendingNextQuestionId = selected.nextQuestionId;
 
-    // सभी Options हटाएँ
     document.getElementById("options").innerHTML = "";
 
-    // Reaction और Result दिखाएँ
     document.getElementById("result").innerHTML = `
 
         <hr>
@@ -292,7 +312,6 @@ function selectAnswer(optionIndex) {
 
     `;
 
-    // Next Button दिखाएँ
     document.getElementById("nextBtn").style.display = "inline-block";
 
 }
@@ -310,9 +329,13 @@ async function nextQuestion() {
         return;
     }
 
-    const nextId = pendingNextQuestionId;
+    const nextId = String(pendingNextQuestionId);
 
     pendingNextQuestionId = null;
+
+    if (currentLevel.chapters[nextId]) {
+        unlockChapter(nextId);
+    }
 
     await startChapter(nextId);
 
@@ -322,20 +345,6 @@ async function nextQuestion() {
 // CHAPTER COMPLETE
 
 function chapterComplete() {
-
-    const nextChapter = currentLevel.chapters.find(
-        chapter => chapter.id === currentChapterInfo.id + 1
-    );
-
-    if (nextChapter) {
-
-        unlockChapter(nextChapter.id);
-
-    } else {
-
-        unlockChapter(currentChapterInfo.id);
-
-    }
 
     document.getElementById("game").innerHTML = `
 
@@ -347,11 +356,7 @@ function chapterComplete() {
 
         <p>इस अध्याय की कहानी पूरी हो गई है।</p>
 
-        ${nextChapter
-            ? `<p>🔓 ${nextChapter.title} अब Unlock हो गया है!</p>`
-            : `<p>यह Level पूरा हो गया है!</p>`}
-
-        <button onclick="showChapters(currentLevel.id)">
+        <button onclick="showChapters(currentLevel.levelId)">
             वापस Chapters पर जाएँ
         </button>
 
