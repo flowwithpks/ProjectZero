@@ -134,7 +134,7 @@ function showChapters(levelId) {
         <h2>Chapter Selection</h2>
     `;
 
-    Object.entries(currentLevel.chapters).forEach(([chapterId, file]){
+    Object.entries(currentLevel.chapters).forEach(([chapterId, file]) => {
 
     if (!isChapterUnlocked(chapterId)) {
         return;
