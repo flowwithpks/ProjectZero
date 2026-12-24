@@ -10,7 +10,8 @@ let gameData = [];
 // PROGRESS SYSTEM
 
 function progressKey() {
-    return `projectZero_${playerName}_${currentLevel.id}`;
+    const levelId = currentLevel ? (currentLevel.levelId ?? currentLevel.id ?? 1) : 1;
+    return `projectZero_${playerName}_${levelId}`;
 }
 
 function getUnlockedChapters() {
@@ -52,7 +53,11 @@ function isChapterUnlocked(chapterId) {
 
 async function startGame() {
 
-    playerName = document.getElementById("playerName").value.trim();
+    const nameInput = document.getElementById("playerName");
+
+    if (!nameInput) return;
+
+    playerName = nameInput.value.trim();
 
     if (playerName === "") {
         alert("अपना नाम लिखें!");
@@ -74,15 +79,16 @@ async function loadGameData() {
         const response = await fetch("data/level-1/index.json");
 
         if (!response.ok) {
-            throw new Error("gameData.json नहीं मिली");
+            throw new Error("level data नहीं मिला");
         }
 
-        gameData = await response.json();
-        gameData = [gameData];
+        const levelData = await response.json();
+        gameData = [levelData];
 
     } catch (error) {
 
         console.error("Loading Error:", error);
+        gameData = [];
 
         alert("गेम की जानकारी लोड नहीं हो पाई!");
 
@@ -93,7 +99,7 @@ async function loadGameData() {
 
 // LEVEL SELECTION
 
-function showLevels(levelId) {
+function showLevels() {
 
     let html = `
         <h1>स्वागत है ${playerName}!</h1>
@@ -122,7 +128,9 @@ function showLevels(levelId) {
 
 function showChapters(levelId) {
 
-    currentLevel = gameData.find(level => level.levelId === levelId) || gameData[0];
+    currentLevel = gameData.find(level =>
+        String(level.levelId ?? level.id) === String(levelId)
+    ) || gameData[0];
 
     if (!currentLevel) {
         alert("यह Level उपलब्ध नहीं है।");
@@ -136,18 +144,18 @@ function showChapters(levelId) {
 
     Object.entries(currentLevel.chapters).forEach(([chapterId, file]) => {
 
-    if (!isChapterUnlocked(chapterId)) {
-        return;
-    }
+        if (!isChapterUnlocked(chapterId)) {
+            return;
+        }
 
-    html += `
-        <button onclick="startChapter('${chapterId}')">
-            🔓 Chapter ${chapterId}
-        </button>
-        <br><br>
-    `;
+        html += `
+            <button onclick="startChapter('${chapterId}')">
+                🔓 Chapter ${chapterId}
+            </button>
+            <br><br>
+        `;
 
-});
+    });
 
     html += `
         <button onclick="showLevels()">
@@ -213,7 +221,7 @@ async function startChapter(chapterId) {
 function showQuestion() {
 
     const q = currentChapter.questions.find(
-        question => question.id === currentQuestionId
+        question => String(question.id) === String(currentQuestionId)
     );
 
     if (!q) {
@@ -235,7 +243,7 @@ function showQuestion() {
         <hr>
 
         <p style="white-space: pre-line;">
-            ${q.story.replaceAll("{{playerName}}", playerName)}
+            ${(q.story || "").replaceAll("{{playerName}}", playerName)}
         </p>
 
         <h3>${q.question}</h3>
@@ -289,7 +297,7 @@ function showQuestion() {
 function selectAnswer(optionIndex) {
 
     const q = currentChapter.questions.find(
-        question => question.id === currentQuestionId
+        question => String(question.id) === String(currentQuestionId)
     );
 
     const selected = q.options[optionIndex];
