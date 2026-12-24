@@ -134,20 +134,20 @@ function showChapters(levelId) {
         <h2>Chapter Selection</h2>
     `;
 
-    Object.entries(currentLevel.chapters).forEach(([chapterId, file]) => {
+    Object.entries(currentLevel.chapters).forEach(([chapterId, file]) {
 
-        const unlocked = isChapterUnlocked(chapterId);
+    if (!isChapterUnlocked(chapterId)) {
+        return;
+    }
 
-        html += `
-            <button
-                onclick="startChapter('${chapterId}')"
-                ${unlocked ? "" : "disabled"}>
-                ${unlocked ? "🔓" : "🔒"} Chapter ${chapterId}
-            </button>
-            <br><br>
-        `;
+    html += `
+        <button onclick="startChapter('${chapterId}')">
+            🔓 Chapter ${chapterId}
+        </button>
+        <br><br>
+    `;
 
-    });
+});
 
     html += `
         <button onclick="showLevels()">
