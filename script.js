@@ -142,7 +142,7 @@ function showChapters(levelId) {
         <h2>Chapter Selection</h2>
     `;
 
-    Object.entries(currentLevel.chapters).forEach(([chapterId, file]) => {
+    Object.entries(currentLevel.chapters).forEach(([chapterId, file], index) => {
 
         if (!isChapterUnlocked(chapterId)) {
             return;
@@ -150,7 +150,7 @@ function showChapters(levelId) {
 
         html += `
             <button onclick="startChapter('${chapterId}')">
-                🔓 Chapter ${chapterId}
+                🔓 Chapter ${index +1}
             </button>
             <br><br>
         `;
