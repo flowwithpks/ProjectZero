@@ -1,4 +1,5 @@
 let playerName = "";
+let playerScore = 0;
 let currentLevel;
 let currentChapter;
 let currentChapterInfo;
@@ -90,6 +91,7 @@ async function startGame() {
     if (!nameInput) return;
 
     playerName = nameInput.value.trim();
+    playerScore = 0;
 
     if (playerName === "") {
         alert("अपना नाम लिखें!");
@@ -269,6 +271,7 @@ function showQuestion() {
         <h2>${currentChapter.title}</h2>
 
         <p>खिलाड़ी: ${playerName}</p>
+        <p>Project 2 अंक: <strong id="playerScore">${playerScore}</strong></p>
 
         <hr>
 
@@ -335,6 +338,12 @@ function selectAnswer(optionIndex) {
     if (!selected) return;
 
     pendingNextQuestionId = selected.nextQuestionId;
+    playerScore += Number(selected.score || 0);
+
+    const scoreDisplay = document.getElementById("playerScore");
+    if (scoreDisplay) {
+        scoreDisplay.textContent = String(playerScore);
+    }
 
     document.getElementById("options").innerHTML = "";
 
@@ -347,6 +356,8 @@ function selectAnswer(optionIndex) {
         <p style="white-space: pre-line;">
             ${(selected.result || "").replaceAll("{{playerName}}", playerName)}
         </p>
+
+        <p><strong>+${selected.score || 0} अंक</strong></p>
 
     `;
 
@@ -411,6 +422,7 @@ function chapterComplete() {
         <p>बहुत अच्छा ${playerName}!</p>
 
         <p>इस अध्याय की कहानी पूरी हो गई है।</p>
+        <p>कुल अंक: <strong>${playerScore}</strong></p>
 
         <button onclick="showChapters(currentLevel.levelId)">
             वापस Chapters पर जाएँ
