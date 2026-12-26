@@ -7,45 +7,77 @@ let pendingNextQuestionId = null;
 let gameData = [];
 
 
-// PROGRESS SYSTEM
+// LINEAR PROGRESS SYSTEM
 
 function progressKey() {
     const levelId = currentLevel ? (currentLevel.levelId ?? currentLevel.id ?? 1) : 1;
     return `projectZero_${playerName}_${levelId}`;
 }
 
-function getUnlockedChapters() {
+function getUnlockedChapterCount() {
     const stored = localStorage.getItem(progressKey());
 
-    if (!stored) {
-        return ["1"];
-    }
+    if (!stored) return 1;
 
     try {
         const parsed = JSON.parse(stored);
 
         if (Array.isArray(parsed)) {
-            return parsed.map(String);
+            const chapterKeys = currentLevel ? Object.keys(currentLevel.chapters) : [];
+            const positions = parsed
+                .map(id => chapterKeys.indexOf(String(id)))
+                .filter(position => position >= 0);
+
+            if (positions.length) {
+                const highestPosition = Math.max(...positions);
+                localStorage.setItem(progressKey(), String(highestPosition + 1));
+                return highestPosition + 1;
+            }
+
+            return 1;
         }
 
-        return [String(parsed)];
+        const storedCount = Number(parsed);
+        return Number.isFinite(storedCount) && storedCount >= 1 ? storedCount : 1;
     } catch (_error) {
-        return ["1"];
+        const storedCount = Number(stored);
+        return Number.isFinite(storedCount) && storedCount >= 1 ? storedCount : 1;
     }
 }
 
-function unlockChapter(chapterId) {
-    const unlocked = getUnlockedChapters();
-    const id = String(chapterId);
+function unlockNextChapter() {
+    if (!currentLevel) return;
 
-    if (!unlocked.includes(id)) {
-        unlocked.push(id);
-        localStorage.setItem(progressKey(), JSON.stringify(unlocked));
+    const chapterCount = Object.keys(currentLevel.chapters).length;
+    const unlockedCount = getUnlockedChapterCount();
+    const nextCount = Math.min(unlockedCount + 1, chapterCount);
+
+    localStorage.setItem(progressKey(), String(nextCount));
+}
+
+function unlockLinearChapter(chapterKey) {
+    if (!currentLevel) return;
+
+    const chapterKeys = Object.keys(currentLevel.chapters);
+    const position = chapterKeys.indexOf(String(chapterKey));
+
+    if (position >= 0) {
+        const chapterCount = position + 1;
+        const unlockedCount = getUnlockedChapterCount();
+
+        if (chapterCount > unlockedCount) {
+            localStorage.setItem(progressKey(), String(chapterCount));
+        }
     }
 }
 
 function isChapterUnlocked(chapterId) {
-    return getUnlockedChapters().includes(String(chapterId));
+    if (!currentLevel) return false;
+
+    const position = Object.keys(currentLevel.chapters).indexOf(String(chapterId));
+    if (position < 0) return false;
+
+    return position + 1 <= getUnlockedChapterCount();
 }
 
 
@@ -144,13 +176,11 @@ function showChapters(levelId) {
 
     Object.entries(currentLevel.chapters).forEach(([chapterId, file], index) => {
 
-        if (!isChapterUnlocked(chapterId)) {
-            return;
-        }
+        if (!isChapterUnlocked(chapterId)) return;
 
         html += `
             <button onclick="startChapter('${chapterId}')">
-                🔓 Chapter ${index +1}
+                🔓 Chapter ${index + 1}
             </button>
             <br><br>
         `;
@@ -348,7 +378,17 @@ async function nextQuestion() {
     }
 
     if (currentLevel.chapters[nextId]) {
-        unlockChapter(nextId);
+        const chapterKeys = Object.keys(currentLevel.chapters);
+        const currentPosition = chapterKeys.indexOf(String(currentChapterInfo.id));
+
+        if (currentPosition >= 0 && currentPosition + 1 < chapterKeys.length) {
+            const nextChapterKey = chapterKeys[currentPosition + 1];
+            unlockLinearChapter(nextChapterKey);
+            await startChapter(nextChapterKey);
+            return;
+        }
+
+        unlockLinearChapter(nextId);
     }
 
     await startChapter(nextId);
@@ -359,6 +399,8 @@ async function nextQuestion() {
 // CHAPTER COMPLETE
 
 function chapterComplete() {
+
+    unlockNextChapter();
 
     document.getElementById("game").innerHTML = `
 
