@@ -11,7 +11,7 @@ let gameData = [];
 
 function progressKey() {
     const levelId = currentLevel ? (currentLevel.levelId ?? currentLevel.id ?? 1) : 1;
-    return `projectZero_${playerName}_${levelId}`;
+    return `projectZero_${playerName}_${levelId}_linear_v2`;
 }
 
 function getUnlockedChapterCount() {
