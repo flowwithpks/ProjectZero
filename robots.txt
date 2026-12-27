@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://flowwithpks.github.io/ProjectZero/sitemap.xml
